@@ -303,3 +303,65 @@ class TestCrossPlatformOutput:
         )
         assert result.output.exists()
         assert result.output.name == "c.eps"
+
+
+class TestBundledHandbook:
+    """The guide ships with the app, so it cannot be lost in an old email."""
+
+    def test_handbook_files_exist(self):
+        from pathlib import Path
+
+        docs = Path(__file__).resolve().parent.parent / "docs"
+        for name in ("PrintReady-Handbook.pdf", "PrintReady-Handbook.docx"):
+            path = docs / name
+            assert path.is_file(), f"{name} is missing"
+            assert path.stat().st_size > 10_000, f"{name} looks truncated"
+
+    def test_pdf_is_a_real_pdf(self):
+        from pathlib import Path
+
+        pdf = (
+            Path(__file__).resolve().parent.parent
+            / "docs" / "PrintReady-Handbook.pdf"
+        )
+        assert pdf.read_bytes()[:5] == b"%PDF-"
+
+    def test_docx_is_a_real_docx(self):
+        import zipfile
+        from pathlib import Path
+
+        docx = (
+            Path(__file__).resolve().parent.parent
+            / "docs" / "PrintReady-Handbook.docx"
+        )
+        with zipfile.ZipFile(docx) as bundle:
+            assert "word/document.xml" in bundle.namelist()
+
+    def test_locatable_at_runtime(self):
+        from printready.tools import bundled_doc
+
+        assert bundled_doc("PrintReady-Handbook.pdf") is not None
+
+    def test_missing_doc_returns_none(self):
+        from printready.tools import bundled_doc
+
+        assert bundled_doc("does-not-exist.pdf") is None
+
+    def test_spec_bundles_the_handbook(self):
+        from pathlib import Path
+
+        source = (
+            Path(__file__).resolve().parent.parent
+            / "build_tools" / "printready.spec"
+        ).read_text()
+        assert "PrintReady-Handbook.pdf" in source
+
+    def test_installer_adds_a_start_menu_entry(self):
+        from pathlib import Path
+
+        source = (
+            Path(__file__).resolve().parent.parent
+            / "build_tools" / "installer.iss"
+        ).read_text()
+        assert "PrintReady-Handbook.pdf" in source
+        assert "Handbook" in source

@@ -237,8 +237,8 @@
     <p class="eyebrow">For Windows</p>
     <h1>PrintReady Handbook</h1>
     <p class="standfirst">
-      How to turn a photo or a logo into a file your print shop can use for a
-      banner, sign, or display — start to finish.
+      How to rebuild a customer's low-resolution artwork into a clean,
+      correctly-sized EPS for banners, signs, and displays.
     </p>
   </header>
 
@@ -254,10 +254,11 @@
       does not contain enough detail to fill that much space.
     </p>
     <p>
-      PrintReady fixes that. You give it a picture and tell it how big the
-      finished piece needs to be. It rebuilds the picture at the size required
-      and saves it as an <strong>EPS file</strong> — the format print shops ask
-      for. You then send that file to the shop.
+      PrintReady fixes that. You give it the artwork and tell it how big the
+      finished piece needs to be. It rebuilds the image at the resolution
+      required and writes a proper <strong>EPS</strong> — with the bounding box
+      set to the exact physical size, so it drops into the RIP at scale with no
+      guesswork.
     </p>
   </section>
 
@@ -378,9 +379,21 @@
             <em>Banner 96 × 48 in</em> — picking one fills everything in for you.
           </p>
           <p>
-            Leave <strong>Target DPI</strong> at <strong>150</strong>. That is
-            the right setting for nearly all large printing.
+            Set <strong>Target DPI</strong> to whatever your shop standard is —
+            <strong>300</strong> if that is what you normally work to. The box
+            underneath tells you how many pixels that comes to, and whether the
+            picture you loaded actually contains enough detail to fill it.
           </p>
+          <div class="note">
+            <span class="label">When to come down from 300</span>
+            <p>
+              300 DPI is the right number for anything viewed from about a foot
+              away. Beyond roughly 8 × 4 ft it starts to cost real time and file
+              size for detail the eye cannot resolve at that distance — see the
+              table below. If a job feels unreasonably slow or the file is
+              unwieldy, dropping to 150 is safe on large pieces.
+            </p>
+          </div>
         </div>
       </li>
 
@@ -458,17 +471,92 @@
   <div class="ruler"></div>
 
   <section>
-    <h2>Sending the file to the print shop</h2>
-    <p class="sect-note">EPS files are too large to email.</p>
+    <h2>Does it need the internet?</h2>
+    <p class="sect-note">No. Nothing leaves the computer.</p>
     <p>
-      Ask the shop first — most have their own upload page, and they generally
-      prefer it, because it attaches your file to your order automatically.
+      The AI upscaler runs entirely on your own machine, using your graphics
+      card. There is no account to create, no subscription, no API key, and no
+      per-image cost. The neural network is installed with the program — about
+      44 MB of it — and it works with the network cable unplugged.
     </p>
     <p>
-      If they do not, use <strong>WeTransfer</strong>
-      (<a href="https://wetransfer.com">wetransfer.com</a>): enter their email
-      address, drag your file in, and send. Neither of you needs an account.
-      Google Drive and Dropbox links work equally well.
+      Your customers' artwork is never uploaded anywhere.
+    </p>
+    <div class="note">
+      <span class="label">Checking it works on this PC</span>
+      <p>
+        The AI needs a reasonably modern graphics card. To confirm yours is up to
+        it, go to <strong>Help → Test AI Upscaling</strong>. It runs the model
+        once and tells you which graphics card it used.
+      </p>
+      <p>
+        If it reports a problem, nothing is broken — set <strong>Engine</strong>
+        to <em>Lanczos</em> on the AI Upscale tab. That is ordinary
+        high-quality resampling: no invented detail, but perfectly good for
+        enlargements up to about double size, and it needs no graphics card at
+        all.
+      </p>
+    </div>
+  </section>
+
+  <div class="ruler"></div>
+
+  <section>
+    <h2>Choosing the DPI</h2>
+    <p class="sect-note">What the eye can actually resolve, by viewing distance.</p>
+    <p>
+      DPI is really a question about <em>viewing distance</em>. These figures are
+      the standard 20/20 acuity limit — past them, extra pixels are invisible to
+      the viewer but still cost file size and processing time.
+    </p>
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr><th>Piece</th><th>Viewed from</th><th>Eye resolves</th><th>Sensible target</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Handheld print, close-up sign</td><td>1 ft</td><td>286 DPI</td><td><strong>300</strong></td></tr>
+          <tr><td>Poster, yard sign</td><td>2–3 ft</td><td>96–143 DPI</td><td><strong>150–300</strong></td></tr>
+          <tr><td>Retractable banner, display</td><td>5 ft</td><td>57 DPI</td><td><strong>150</strong></td></tr>
+          <tr><td>Large banner, vehicle wrap</td><td>10 ft</td><td>29 DPI</td><td><strong>100–150</strong></td></tr>
+          <tr><td>Billboard, building wrap</td><td>20 ft+</td><td>14 DPI</td><td><strong>72–100</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="caution">
+      <span class="label">The number that actually matters</span>
+      <p>
+        A high target cannot invent detail that is not in the original. If the
+        picture you started with is small, PrintReady will happily fill 300 DPI —
+        but most of those pixels are the program's best guess, not real detail.
+        Watch the line that says <em>Source gives … DPI</em>: that is the honest
+        figure. A big number there matters more than a big target.
+      </p>
+    </div>
+  </section>
+
+  <div class="ruler"></div>
+
+  <section>
+    <h2>The finished file</h2>
+    <p class="sect-note">What comes out, and how to move it if you need to.</p>
+    <p>
+      The EPS carries its physical size in the bounding box, so it opens at the
+      right dimensions in Illustrator and imports to scale in the RIP. Your
+      original file is never touched — PrintReady always writes a new one.
+    </p>
+    <p>
+      If you need to send a proof or hand the file to someone else, EPS files are
+      far too large to email. Use your usual upload page, or
+      <strong>WeTransfer</strong>
+      (<a href="https://wetransfer.com">wetransfer.com</a>) for a one-off — drag
+      the file in, enter their address, send. Neither side needs an account.
+    </p>
+    <p>
+      To cut the size down sharply, the <strong>Encoding</strong> setting under
+      Export offers <em>Compressed (JPEG)</em>, which typically produces a file
+      five times smaller. Keep <em>Lossless</em> for anything colour-critical or
+      with fine text.
     </p>
   </section>
 
@@ -490,9 +578,10 @@
     <div class="fix">
       <h3>It says the file is too large, or mentions a safety limit</h3>
       <p>
-        The size and DPI you asked for would make an enormous file. Lower
-        <strong>Target DPI</strong> to 100 and try again. On something viewed
-        from several feet away, you will not see any difference.
+        The size and DPI you asked for exceed what fits comfortably in memory —
+        this only happens on very large pieces at a high DPI. The message tells
+        you a DPI that will fit. On something viewed from several feet away you
+        will not see the difference.
       </p>
     </div>
 
@@ -540,11 +629,11 @@
     <ol>
       <li>Open PrintReady from the desktop icon.</li>
       <li>Drag the picture onto the box at the top-left.</li>
-      <li>Type the finished size in inches. Leave DPI at 150.</li>
+      <li>Type the finished size in inches. Set DPI to your standard (300, or 150 on very large pieces).</li>
       <li>Photograph → <strong>AI Upscale</strong>. Logo or lettering → <strong>Vector Trace</strong>.</li>
       <li>Press <strong>Preview</strong> and check it looks right.</li>
       <li>Press <strong>Export EPS</strong> and save.</li>
-      <li>Send the <span class="screen">.eps</span> file via the shop's upload page or WeTransfer.</li>
+      <li>The <span class="screen">.eps</span> is ready for the RIP — or send it on with WeTransfer.</li>
     </ol>
   </section>
 

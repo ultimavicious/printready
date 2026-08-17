@@ -17,6 +17,7 @@ short.
 from __future__ import annotations
 
 import math
+import re
 import subprocess
 import tempfile
 from dataclasses import dataclass, replace
@@ -260,6 +261,111 @@ class RealESRGANBackend:
             progress(0.9, "Reading upscaled result")
             with Image.open(result) as produced:
                 return produced.convert("RGB").copy()
+
+
+@dataclass
+class SelfTestResult:
+    """Outcome of actually running the upscaler once."""
+
+    ok: bool
+    device: str = ""
+    message: str = ""
+    remedy: str = ""
+    seconds: float = 0.0
+
+
+#: ncnn announces each Vulkan device as e.g. "[0 NVIDIA GeForce RTX 3060]".
+_DEVICE_RE = re.compile(r"^\[(\d+)\s+(.+?)\]", re.MULTILINE)
+
+
+def self_test(timeout: int = 180) -> SelfTestResult:
+    """Run a real 4x upscale on a tiny image to prove the GPU path works.
+
+    Checking that the binary exists proves nothing about whether it can run:
+    Real-ESRGAN needs a Vulkan-capable GPU driver, and the usual failure is at
+    execution time, not on disk. This runs the network for real and reports the
+    device it used.
+    """
+    import time
+
+    binary = realesrgan_path()
+    if not binary:
+        return SelfTestResult(
+            ok=False,
+            message="Real-ESRGAN binary is not installed.",
+            remedy="Run 'python -m build_tools.fetch_vendor' to download it.",
+        )
+
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="printready-selftest-") as workdir:
+        source = Path(workdir) / "in.png"
+        result = Path(workdir) / "out.png"
+        # 32x32 keeps the test near-instant while still exercising the GPU.
+        Image.new("RGB", (32, 32), (120, 90, 200)).save(source)
+
+        command = [binary, "-i", str(source), "-o", str(result),
+                   "-n", MODELS[DEFAULT_MODEL][0], "-s", "4", "-f", "png"]
+        models_dir = realesrgan_models_dir()
+        if models_dir:
+            command += ["-m", str(models_dir)]
+
+        try:
+            completed = subprocess.run(
+                command, capture_output=True, text=True, timeout=timeout, check=False
+            )
+        except subprocess.TimeoutExpired:
+            return SelfTestResult(
+                ok=False,
+                message=f"Real-ESRGAN did not finish within {timeout}s.",
+                remedy="The GPU driver may be hanging. Set the upscaler to "
+                "Lanczos to work without GPU acceleration.",
+                seconds=time.monotonic() - started,
+            )
+        except OSError as exc:
+            return SelfTestResult(
+                ok=False,
+                message=f"Could not launch Real-ESRGAN: {exc}",
+                remedy="The file may be blocked or missing execute permission.",
+                seconds=time.monotonic() - started,
+            )
+
+        output = f"{completed.stdout}\n{completed.stderr}"
+        devices = [name.strip() for _, name in _DEVICE_RE.findall(output)]
+        device = devices[0] if devices else ""
+        elapsed = time.monotonic() - started
+
+        if completed.returncode != 0 or not result.exists():
+            detail = output.strip().splitlines()
+            tail = " / ".join(line.strip() for line in detail[-3:] if line.strip())
+            return SelfTestResult(
+                ok=False,
+                device=device,
+                message=f"Real-ESRGAN ran but failed: {tail[:300]}",
+                remedy="This is almost always a GPU or driver problem. Update "
+                "your graphics driver, or set the upscaler to Lanczos -- "
+                "PrintReady still works, using high-quality resampling instead "
+                "of the AI model.",
+                seconds=elapsed,
+            )
+
+        with Image.open(result) as produced:
+            size = produced.size
+        if size != (128, 128):
+            return SelfTestResult(
+                ok=False,
+                device=device,
+                message=f"Expected a 128x128 result, got {size[0]}x{size[1]}.",
+                remedy="The bundled model may be damaged. Re-run "
+                "'python -m build_tools.fetch_vendor'.",
+                seconds=elapsed,
+            )
+
+        return SelfTestResult(
+            ok=True,
+            device=device or "unknown device",
+            message="AI upscaling works on this machine.",
+            seconds=elapsed,
+        )
 
 
 class Upscaler:

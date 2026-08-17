@@ -137,6 +137,13 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="skip the Ghostscript validation pass",
     )
+    parser.add_argument(
+        "--max-pixels",
+        type=float,
+        metavar="MP",
+        help="raise the output size guard, in megapixels (default 1200). "
+        "Only needed for very large pieces at high DPI",
+    )
     # Vector tuning
     group = parser.add_argument_group("vector trace options")
     group.add_argument(
@@ -188,6 +195,9 @@ def _settings_from_args(args: argparse.Namespace) -> JobSettings:
         encoding=args.encoding,
         jpeg_quality=args.jpeg_quality,
         validate=not args.no_validate,
+        max_output_pixels=(
+            int(args.max_pixels * 1_000_000) if getattr(args, "max_pixels", None) else None
+        ),
         trace=TraceSettings(
             engine=args.engine,
             color_mode="binary" if args.binary else "color",
@@ -303,10 +313,39 @@ def cmd_inspect(args: argparse.Namespace) -> int:
 def cmd_doctor(args: argparse.Namespace) -> int:
     print(format_environment_report())
     print(f"PrintReady {__version__} on Python {sys.version.split()[0]} ({sys.platform})")
+
+    if getattr(args, "test", False):
+        from .upscale import self_test
+
+        print("\nAI upscaling self-test")
+        print("=" * 60)
+        print("Running the Real-ESRGAN model on a small test image...")
+        outcome = self_test()
+        if outcome.ok:
+            print(f"  PASS  {outcome.message}")
+            print(f"        GPU:  {outcome.device}")
+            print(f"        Took: {outcome.seconds:.1f}s")
+        else:
+            print(f"  FAIL  {outcome.message}")
+            if outcome.device:
+                print(f"        Device reported: {outcome.device}")
+            if outcome.remedy:
+                for line in outcome.remedy.splitlines():
+                    print(f"        {line}")
+            return 1
+    else:
+        print(
+            "\nTip: 'printready doctor --test' actually runs the AI upscaler and\n"
+            "reports which GPU it used. Checking that the file exists does not\n"
+            "prove the graphics driver can run it."
+        )
+
     print(
         "\nNothing above is strictly required: PrintReady writes EPS on its own\n"
         "and falls back to Lanczos resampling. Each tool marked missing simply\n"
-        "disables the feature described next to it."
+        "disables the feature described next to it.\n"
+        "\nThe AI upscaler runs entirely on this machine. No internet connection,\n"
+        "account or API key is used at any point."
     )
     return 0
 
@@ -361,6 +400,11 @@ def build_parser() -> argparse.ArgumentParser:
     inspect.set_defaults(func=cmd_inspect)
 
     doctor = subparsers.add_parser("doctor", help="check external dependencies")
+    doctor.add_argument(
+        "--test",
+        action="store_true",
+        help="actually run the AI upscaler and report which GPU it used",
+    )
     doctor.set_defaults(func=cmd_doctor)
 
     gui = subparsers.add_parser("gui", help="launch the desktop interface")

@@ -176,6 +176,19 @@ def realesrgan_models_dir() -> Path | None:
     return None
 
 
+def bundled_doc(filename: str) -> Path | None:
+    """Find a document shipped with the application.
+
+    Under PyInstaller these land in ``docs/`` inside the bundle; in a source
+    checkout they are in the repo's ``docs/`` folder.
+    """
+    for directory in (_bundle_root() / "docs", _bundle_root()):
+        candidate = directory / filename
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def vtracer_available() -> bool:
     try:
         import vtracer  # noqa: F401

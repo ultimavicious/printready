@@ -70,6 +70,10 @@ class JobSettings:
     encoding: Encoding = "flate"
     jpeg_quality: int = 92
     validate: bool = True
+    #: Override the output-size guard, in pixels. None uses the default
+    #: (or PRINTREADY_MAX_PIXELS). Passed explicitly rather than set as an
+    #: environment variable so one job never affects the next.
+    max_output_pixels: int | None = None
 
     def __post_init__(self) -> None:
         if self.mode not in ("upscale", "vector"):
@@ -196,7 +200,7 @@ def process_image(
     destination = Path(destination).with_suffix(".eps")
     warnings: list[str] = []
 
-    settings.spec.validate_output_size()
+    settings.spec.validate_output_size(settings.max_output_pixels)
 
     report(0.02, f"Loading {source.name}")
     image = imageio.load_image(source)

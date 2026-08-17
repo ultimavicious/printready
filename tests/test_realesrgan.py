@@ -79,3 +79,23 @@ def test_full_pipeline_with_real_model(photo_file, tmp_path):
     assert result.engine == "realesrgan"
     assert result.output_px == (400, 300)
     assert result.validated, result.warnings
+
+
+class TestSelfTest:
+    """`doctor --test` is how a remote, non-technical user proves the AI works."""
+
+    def test_reports_success_and_a_device(self):
+        from printready.upscale import self_test
+
+        outcome = self_test()
+        assert outcome.ok, f"{outcome.message} / {outcome.remedy}"
+        assert outcome.device, "should name the GPU it ran on"
+        assert outcome.seconds > 0
+
+    def test_reports_failure_when_binary_is_missing(self, monkeypatch):
+        from printready import upscale
+
+        monkeypatch.setattr(upscale, "realesrgan_path", lambda: None)
+        outcome = upscale.self_test()
+        assert not outcome.ok
+        assert outcome.remedy

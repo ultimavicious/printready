@@ -85,7 +85,30 @@ class TestCommands:
             ["convert", str(photo_file), "--size", "600x600in", "--dpi", "600", "-q"]
         )
         assert code == 1
-        assert "safety limit" in capsys.readouterr().err
+        assert "above the current limit" in capsys.readouterr().err
+
+    def test_300_dpi_work_is_allowed_by_default(
+        self, photo_file, tmp_path, monkeypatch
+    ):
+        """A print shop's normal 300 DPI job must not hit the guard."""
+        monkeypatch.delenv("PRINTREADY_MAX_PIXELS", raising=False)
+        assert main(
+            ["convert", str(photo_file), "-o", str(tmp_path / "a.eps"),
+             "--size", "96x48in", "--dpi", "300", "--upscaler", "lanczos",
+             "--no-validate", "-q", "--encoding", "dct"]
+        ) == 0
+
+    def test_max_pixels_flag_is_honoured(
+        self, photo_file, tmp_path, monkeypatch, capsys
+    ):
+        monkeypatch.delenv("PRINTREADY_MAX_PIXELS", raising=False)
+        code = main(
+            ["convert", str(photo_file), "-o", str(tmp_path / "b.eps"),
+             "--size", "8x6in", "--dpi", "300", "--max-pixels", "1",
+             "--upscaler", "lanczos", "--no-validate", "-q"]
+        )
+        assert code == 1
+        assert "above the current limit" in capsys.readouterr().err
 
     @needs_vtracer
     def test_vector_mode(self, logo_file, tmp_path):

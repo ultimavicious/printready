@@ -60,11 +60,45 @@ class TestValidation:
         # 10 ft x 10 ft at 150 DPI: big, but a real job.
         PrintSpec(width=120, height=120, dpi=150).validate_output_size()
 
+    @pytest.mark.parametrize(
+        "width,height",
+        [(96, 48), (120, 48), (33, 80), (24, 36)],
+    )
+    def test_accepts_professional_300_dpi_work(self, width, height):
+        """Print shops routinely work at 300 DPI. A 10 ft banner at 300 is
+        518 MP -- the guard must not refuse ordinary professional jobs."""
+        PrintSpec(width=width, height=height, dpi=300).validate_output_size()
+
     def test_rejects_absurd_output(self):
         spec = PrintSpec(width=600, height=600, dpi=600)
         with pytest.raises(SpecError) as info:
             spec.validate_output_size()
-        assert "safety limit" in str(info.value)
+        assert "above the current limit" in str(info.value)
+
+    def test_oversize_error_suggests_a_dpi_that_fits(self):
+        spec = PrintSpec(width=240, height=120, dpi=300)
+        with pytest.raises(SpecError) as info:
+            spec.validate_output_size()
+        remedy = info.value.remedy
+        assert "lower the DPI to about" in remedy
+        assert "--max-pixels" in remedy
+
+    def test_limit_can_be_raised_by_argument(self):
+        spec = PrintSpec(width=240, height=120, dpi=300)  # 2,592 MP
+        with pytest.raises(SpecError):
+            spec.validate_output_size()
+        spec.validate_output_size(limit=3_000_000_000)
+
+    def test_limit_can_be_raised_by_environment(self, monkeypatch):
+        spec = PrintSpec(width=240, height=120, dpi=300)
+        monkeypatch.setenv("PRINTREADY_MAX_PIXELS", "3000")
+        spec.validate_output_size()
+
+    def test_bad_environment_value_falls_back_to_default(self, monkeypatch):
+        monkeypatch.setenv("PRINTREADY_MAX_PIXELS", "not-a-number")
+        PrintSpec(width=96, height=48, dpi=300).validate_output_size()
+        with pytest.raises(SpecError):
+            PrintSpec(width=600, height=600, dpi=600).validate_output_size()
 
 
 class TestPlanning:

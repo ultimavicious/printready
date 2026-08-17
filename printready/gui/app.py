@@ -40,7 +40,7 @@ from ..pipeline import (
     process_batch,
     process_image,
 )
-from ..spec import PrintSpec
+from ..spec import PrintSpec, _configured_max_pixels
 from ..tools import check_environment
 from ..upscale import MODELS
 from ..vectorize import TraceSettings
@@ -349,9 +349,20 @@ class MainWindow(QMainWindow):
         file_menu.addAction(export_action)
 
         help_menu = self.menuBar().addMenu("&Help")
+
+        handbook_action = QAction("&Handbook…", self)
+        handbook_action.setShortcut("F1")
+        handbook_action.triggered.connect(self._open_handbook)
+        help_menu.addAction(handbook_action)
+        help_menu.addSeparator()
+
         check_action = QAction("Check &Dependencies…", self)
         check_action.triggered.connect(lambda: self._startup_check(force=True))
         help_menu.addAction(check_action)
+
+        test_action = QAction("&Test AI Upscaling…", self)
+        test_action.triggered.connect(self._test_upscaler)
+        help_menu.addAction(test_action)
 
     # -- state ------------------------------------------------------------
 
@@ -430,8 +441,12 @@ class MainWindow(QMainWindow):
                 lines.append(
                     f"Source gives {current:.0f} DPI — needs {scale:.1f}x upscale."
                 )
-        if spec.target_pixel_count > 500_000_000:
-            lines.append("Exceeds the safety limit; lower the DPI or size.")
+        limit = _configured_max_pixels()
+        if spec.target_pixel_count > limit:
+            lines.append(
+                f"Above the {limit / 1e6:,.0f} MP limit "
+                f"({spec.target_pixel_count * 3 / 1e9:.1f} GB) - lower the DPI."
+            )
         self.calc_label.setText("\n".join(lines))
 
     def _on_color_changed(self) -> None:
@@ -581,7 +596,7 @@ class MainWindow(QMainWindow):
             return
         try:
             settings = self._current_settings()
-            settings.spec.validate_output_size()
+            settings.spec.validate_output_size(settings.max_output_pixels)
         except PrintReadyError as error:
             self._show_error(error)
             return
@@ -720,6 +735,76 @@ class MainWindow(QMainWindow):
         dialog.setText(title)
         dialog.setDetailedText(body)
         dialog.exec()
+
+    def _open_handbook(self) -> None:
+        """Open the guide that ships alongside the application."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        from ..tools import bundled_doc
+
+        guide = bundled_doc("PrintReady-Handbook.pdf")
+        if guide is None:
+            self._show_error(
+                PrintReadyError(
+                    "The handbook could not be found.",
+                    "It should be installed alongside PrintReady, in the 'docs' "
+                    "folder. Reinstalling will restore it.",
+                )
+            )
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(guide)))
+        self.status.setText(f"Opened {guide.name}")
+
+    def _test_upscaler(self) -> None:
+        """Actually run the AI model once and report the GPU it used.
+
+        The startup check only proves the file is present. This answers the
+        question people really have: does the AI work on *this* computer?
+        """
+        from ..upscale import self_test
+
+        self._busy(True)
+        self.status.setText("Testing the AI upscaler…")
+
+        def work(progress, is_cancelled, **_):
+            progress(0.3, "Running the AI model on a test image…")
+            return self_test()
+
+        job = Job(work)
+        job.signals.progress.connect(self._on_progress)
+        job.signals.finished.connect(self._upscaler_test_done)
+        job.signals.failed.connect(self._job_failed)
+        job.signals.crashed.connect(self._job_crashed)
+        job.signals.cancelled.connect(self._job_cancelled)
+        self.runner.start(job)
+
+    def _upscaler_test_done(self, result: object) -> None:
+        outcome = result  # SelfTestResult
+        self._busy(False)
+        box = QMessageBox(self)
+        box.setWindowTitle("AI upscaling test")
+        if outcome.ok:  # type: ignore[attr-defined]
+            box.setIcon(QMessageBox.Icon.Information)
+            box.setText("AI upscaling works on this computer.")
+            box.setInformativeText(
+                f"Graphics card: {outcome.device}\n"  # type: ignore[attr-defined]
+                f"Test completed in {outcome.seconds:.1f} seconds.\n\n"  # type: ignore[attr-defined]
+                "Everything runs on this machine - no internet connection or "
+                "account is used."
+            )
+            self.status.setText(
+                f"AI upscaling OK ({outcome.device})"  # type: ignore[attr-defined]
+            )
+        else:
+            box.setIcon(QMessageBox.Icon.Warning)
+            box.setText(outcome.message)  # type: ignore[attr-defined]
+            box.setInformativeText(
+                outcome.remedy  # type: ignore[attr-defined]
+                or "Set the engine to Lanczos to continue without AI upscaling."
+            )
+            self.status.setText("AI upscaling is not available on this computer.")
+        box.exec()
 
     def _startup_check(self, force: bool = False) -> None:
         statuses = check_environment()

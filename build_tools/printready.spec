@@ -18,6 +18,13 @@ IS_MACOS = sys.platform == "darwin"
 binaries = []
 datas = []
 
+# The user guide travels with the app: an emailed PDF gets lost, one in the
+# Start Menu does not.
+for guide in ("PrintReady-Handbook.pdf", "PrintReady-Handbook.docx"):
+    guide_path = ROOT / "docs" / guide
+    if guide_path.is_file():
+        datas.append((str(guide_path), "docs"))
+
 # Real-ESRGAN binary + models. The binary goes in as a *binary* so PyInstaller
 # fixes up its permissions and (on macOS) leaves its signature intact.
 if VENDOR.is_dir():

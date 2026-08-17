@@ -8,6 +8,7 @@ which is why EPS bounding boxes are computed here rather than in the writer.
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass
 from typing import Literal
 
@@ -19,10 +20,34 @@ _TO_INCHES = {"in": 1.0, "cm": 1.0 / 2.54, "mm": 1.0 / 25.4}
 
 POINTS_PER_INCH = 72.0
 
-#: Beyond this the job will exhaust memory on ordinary machines: 500 MP is
-#: ~1.5 GB as RGB before compression, and the EPS writer needs headroom on top.
-#: For scale, a 10 ft x 10 ft banner at 150 DPI is 324 MP and still fits.
-MAX_OUTPUT_PIXELS = 500_000_000
+#: Upper bound on output pixels, as a guard against jobs that would exhaust
+#: memory rather than as a statement about what resolution is sensible.
+#:
+#: 1.2 gigapixels is ~3.6 GB as RGB, which a 16 GB machine handles. The value
+#: is deliberately generous because print shops legitimately work at 300 DPI:
+#: a 10 ft x 4 ft banner at 300 DPI is 518 MP, and a lower cap would refuse
+#: ordinary professional work.
+#:
+#: Override with the ``PRINTREADY_MAX_PIXELS`` environment variable (in
+#: megapixels) or ``--max-pixels`` on the CLI when you have the RAM for it.
+DEFAULT_MAX_OUTPUT_PIXELS = 1_200_000_000
+
+
+def _configured_max_pixels() -> int:
+    raw = os.environ.get("PRINTREADY_MAX_PIXELS")
+    if raw:
+        try:
+            megapixels = float(raw)
+            if megapixels > 0:
+                return int(megapixels * 1_000_000)
+        except ValueError:
+            pass
+    return DEFAULT_MAX_OUTPUT_PIXELS
+
+
+#: Resolved at import so tests and callers can read it, but the environment
+#: variable is re-checked on each validation so it can be set at runtime.
+MAX_OUTPUT_PIXELS = _configured_max_pixels()
 
 
 @dataclass(frozen=True)
@@ -103,20 +128,32 @@ class PrintSpec:
     def aspect(self) -> float:
         return self.width_in / self.height_in
 
-    def validate_output_size(self) -> None:
-        """Raise if the requested output is too big to produce responsibly."""
-        if self.target_pixel_count > MAX_OUTPUT_PIXELS:
+    def validate_output_size(self, limit: int | None = None) -> None:
+        """Raise if the requested output is too big to produce responsibly.
+
+        Args:
+            limit: Maximum output pixels. Defaults to ``PRINTREADY_MAX_PIXELS``
+                (in megapixels) or :data:`DEFAULT_MAX_OUTPUT_PIXELS`.
+        """
+        limit = limit if limit is not None else _configured_max_pixels()
+        if self.target_pixel_count > limit:
             w, h = self.target_px
+            gigabytes = self.target_pixel_count * 3 / 1e9
+            # Suggest a DPI that would actually fit, so the user is not left
+            # guessing how far to come down.
+            fitting_dpi = self.dpi * math.sqrt(limit / self.target_pixel_count)
             raise SpecError(
                 f"Requested output is {w:,} x {h:,} px "
-                f"({self.target_pixel_count / 1e6:,.0f} megapixels), which exceeds "
-                f"PrintReady's safety limit of {MAX_OUTPUT_PIXELS / 1e6:,.0f} MP "
-                f"(about {MAX_OUTPUT_PIXELS * 3 / 1e9:.1f} GB of pixel data).",
-                "Large-format printers almost never need this much data. Lower the "
-                "DPI -- a 10 ft banner is normally printed at 100-150 DPI because it "
-                "is viewed from several feet away, and at that distance the extra "
-                "pixels are invisible. Alternatively, export at half scale and let "
-                "the RIP enlarge it.",
+                f"({self.target_pixel_count / 1e6:,.0f} megapixels, about "
+                f"{gigabytes:.1f} GB of uncompressed pixel data), above the current "
+                f"limit of {limit / 1e6:,.0f} MP.",
+                f"Either lower the DPI to about {fitting_dpi:.0f}, or raise the "
+                "limit if this machine has the memory for it:\n"
+                f"    --max-pixels {self.target_pixel_count / 1e6:.0f}\n"
+                f"    (or set PRINTREADY_MAX_PIXELS="
+                f"{self.target_pixel_count / 1e6:.0f})\n\n"
+                "As a guide, a piece viewed from 10 ft only resolves about 30 DPI "
+                "to the eye, so very large work rarely needs the full 300.",
             )
 
     # -- planning ---------------------------------------------------------
