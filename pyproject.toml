@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "printready"
+version = "1.0.0"
+description = "Turn raster images into print-ready, high-DPI EPS files for large-format printing."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = ["eps", "postscript", "print", "large-format", "upscale", "vector", "real-esrgan"]
+
+dependencies = [
+    "Pillow>=10.0",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+gui = ["PySide6>=6.5"]
+trace = ["vtracer>=0.6"]
+# PyYAML is only used to validate the CI workflow in tests; those tests skip
+# cleanly without it.
+dev = ["pytest>=7.4", "pytest-cov>=4.1", "PyYAML>=6.0"]
+all = ["PySide6>=6.5", "vtracer>=0.6", "pytest>=7.4", "PyYAML>=6.0"]
+
+[project.scripts]
+printready = "printready.cli:main"
+
+[project.gui-scripts]
+printready-gui = "printready.gui.app:main"
+
+[tool.setuptools.packages.find]
+include = ["printready*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+addopts = "-q --tb=short"
+markers = [
+    "slow: exercises the real Real-ESRGAN model (deselect with '-m \"not slow\"')",
+]

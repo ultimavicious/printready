@@ -1,0 +1,244 @@
+name: Build
+
+# Produces a Windows .exe and a macOS .app. PyInstaller cannot cross-compile --
+# it bundles the host's Python runtime and native libraries -- so each artifact
+# must be built on its own OS. That is what the matrix below is for.
+#
+#   - Push to main / PR      -> build + test, artifacts kept for 14 days
+#   - Run manually           -> same, from the Actions tab
+#   - Push a tag like v1.0.0 -> also attaches the artifacts to a GitHub Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows (x64)
+            artifact: PrintReady-windows-x64
+          - os: macos-14
+            label: macOS (Apple Silicon)
+            artifact: PrintReady-macos-arm64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # ---- Ghostscript -------------------------------------------------
+      # Optional at runtime, but installing it here means the EPS validation
+      # and render-back tests actually execute instead of skipping.
+
+      - name: Install Ghostscript (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install ghostscript --no-progress -y
+          # Chocolatey does not reliably put gswin64c.exe on PATH, so locate it
+          # and use PrintReady's own override. This also exercises that code path.
+          $gs = Get-ChildItem -Path "C:\Program Files\gs" -Recurse -Filter gswin64c.exe -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+          if ($gs) {
+            echo "PRINTREADY_GS=$($gs.FullName)" >> $env:GITHUB_ENV
+            Write-Host "Ghostscript: $($gs.FullName)"
+          } else {
+            Write-Host "::warning::Ghostscript not found; validation tests will skip"
+          }
+
+      - name: Install Ghostscript (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ghostscript potrace
+
+      # ---- Dependencies ------------------------------------------------
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[all]"
+          pip install pyinstaller
+
+      - name: Fetch Real-ESRGAN
+        run: python -m build_tools.fetch_vendor
+
+      # ---- Test --------------------------------------------------------
+      # 'slow' is deselected: those tests run the Real-ESRGAN network, and CI
+      # runners have no Vulkan-capable GPU. Everything else runs.
+
+      - name: Run tests
+        run: python -m pytest -m "not slow" -v
+
+      - name: Environment report
+        run: python -m printready doctor
+
+      # ---- Build -------------------------------------------------------
+
+      - name: Build with PyInstaller
+        run: python -m PyInstaller build_tools/printready.spec --noconfirm --clean
+
+      # ---- Verify the built binary actually works ----------------------
+      # This is the part that matters: it proves the packaged executable runs
+      # on real Windows, not just that it compiled.
+
+      - name: Verify build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $cli = "dist\PrintReady\printready-cli.exe"
+          if (-not (Test-Path $cli)) { throw "printready-cli.exe was not produced" }
+          if (-not (Test-Path "dist\PrintReady\PrintReady.exe")) { throw "PrintReady.exe was not produced" }
+
+          Write-Host "--- doctor ---"
+          & $cli doctor
+          if ($LASTEXITCODE -ne 0) { throw "doctor failed" }
+
+          # Generate a test image and take it all the way to EPS.
+          python build_tools/make_ci_image.py ci_test.png
+          if ($LASTEXITCODE -ne 0) { throw "could not create the test image" }
+
+          Write-Host "--- raster -> EPS (Lanczos, no GPU on CI) ---"
+          & $cli convert ci_test.png -o ci_raster.eps --size 24x18in --dpi 150 --upscaler lanczos
+          if ($LASTEXITCODE -ne 0) { throw "raster conversion failed" }
+
+          Write-Host "--- vector trace -> EPS ---"
+          & $cli convert ci_test.png -o ci_vector.eps --size 24x18in --mode vector
+          if ($LASTEXITCODE -ne 0) { throw "vector conversion failed" }
+
+          Write-Host "--- inspect ---"
+          & $cli inspect ci_raster.eps
+          if ($LASTEXITCODE -ne 0) { throw "inspect reported an invalid EPS" }
+
+          foreach ($f in @("ci_raster.eps", "ci_vector.eps")) {
+            $size = (Get-Item $f).Length
+            if ($size -lt 500) { throw "$f is suspiciously small ($size bytes)" }
+            Write-Host "$f OK ($size bytes)"
+          }
+
+      - name: Verify build (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          APP="dist/PrintReady.app/Contents/MacOS/PrintReady"
+          test -x "$APP" || { echo "app binary missing"; exit 1; }
+          xattr -cr dist/PrintReady.app || true
+
+          echo "--- doctor ---"
+          "$APP" doctor
+
+          python build_tools/make_ci_image.py ci_test.png
+
+          echo "--- raster -> EPS ---"
+          "$APP" convert ci_test.png -o ci_raster.eps --size 24x18in --dpi 150 --upscaler lanczos
+          echo "--- vector -> EPS ---"
+          "$APP" convert ci_test.png -o ci_vector.eps --size 24x18in --mode vector
+          echo "--- inspect ---"
+          "$APP" inspect ci_raster.eps
+
+      # ---- Package -----------------------------------------------------
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # A zip for people who want the raw folder...
+          Compress-Archive -Path "dist\PrintReady\*" -DestinationPath "PrintReady-windows-x64.zip" -Force
+          $zipMB = [math]::Round((Get-Item 'PrintReady-windows-x64.zip').Length / 1MB, 1)
+          Write-Host "Zip: $zipMB MB"
+
+          # ...and a real installer, which is what a non-technical user wants.
+          # The PyInstaller bundle is a folder whose .exe breaks if separated
+          # from its ~170 MB of siblings; an installer removes that hazard.
+          $version = "${{ github.ref_name }}" -replace '^v', ''
+          if (-not $version -or $version -notmatch '^\d+\.\d+') {
+            $version = python -c "import printready; print(printready.__version__)"
+          }
+          Write-Host "Building installer for version $version"
+
+          choco install innosetup --no-progress -y
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found at $iscc" }
+
+          & $iscc "/DAppVersion=$version" "build_tools\installer.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+
+          $setup = "dist\PrintReadySetup.exe"
+          if (-not (Test-Path $setup)) { throw "installer was not produced" }
+          Copy-Item $setup "PrintReady-Setup-windows-x64.exe"
+          $setupMB = [math]::Round((Get-Item $setup).Length / 1MB, 1)
+          Write-Host "Installer: $setupMB MB"
+          if ($setupMB -lt 30) { throw "installer is implausibly small ($setupMB MB)" }
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          codesign --force --deep --sign - dist/PrintReady.app || echo "ad-hoc signing skipped"
+          STAGING="$(mktemp -d)"
+          cp -R dist/PrintReady.app "$STAGING/"
+          ln -s /Applications "$STAGING/Applications"
+          hdiutil create -volname "PrintReady" -srcfolder "$STAGING" \
+            -ov -format UDZO "PrintReady-macos-arm64.dmg"
+          rm -rf "$STAGING"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            PrintReady-Setup-windows-x64.exe
+            PrintReady-windows-x64.zip
+            PrintReady-macos-arm64.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Attach to release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/PrintReady-Setup-windows-x64.exe
+            artifacts/PrintReady-windows-x64.zip
+            artifacts/PrintReady-macos-arm64.dmg
+          generate_release_notes: true
+          body: |
+            ## PrintReady ${{ github.ref_name }}
+
+            **Windows**: download **PrintReady-Setup-windows-x64.exe** and run it.
+            Windows will show a blue "Windows protected your PC" warning because
+            the installer is not code-signed -- click **More info**, then
+            **Run anyway**. (The `.zip` is also provided if you prefer a portable
+            folder; keep all of its files together.)
+
+            **macOS**: download the `.dmg`, drag to Applications. The build is
+            ad-hoc signed, so on first launch use right-click -> Open, or run:
+            `xattr -dr com.apple.quarantine /Applications/PrintReady.app`
+
+            **Both platforms**: install Ghostscript for CMYK conversion, EPS
+            validation and previews. See the README for per-OS instructions.
+            Everything else is bundled.

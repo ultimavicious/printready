@@ -1,0 +1,556 @@
+<title>PrintReady Handbook</title>
+<style>
+  /* ---- Tokens: complete light palette on bare :root ---- */
+  :root {
+    --paper:      #F7F8F7;
+    --paper-2:    #FFFFFF;
+    --paper-sunk: #EDF0EE;
+    --ink:        #121A16;
+    --ink-soft:   #38443E;
+    --muted:      #5C6B63;
+    --rule:       #D2D9D5;
+    --rule-soft:  #E3E8E5;
+    --accent:     #0A7D57;
+    --accent-bg:  #E6F2EC;
+    --caution:    #9A5B08;
+    --caution-bg: #FBF1E2;
+    --shadow:     0 1px 2px rgba(18, 26, 22, .06), 0 8px 24px rgba(18, 26, 22, .05);
+
+    --step-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --step-sans:  "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --step-mono:  ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:      #101613;
+      --paper-2:    #171F1B;
+      --paper-sunk: #1C2621;
+      --ink:        #EAF0EC;
+      --ink-soft:   #C2CDC7;
+      --muted:      #93A29A;
+      --rule:       #2C3A34;
+      --rule-soft:  #232E29;
+      --accent:     #4ECB9B;
+      --accent-bg:  #143125;
+      --caution:    #E6A55A;
+      --caution-bg: #2A2015;
+      --shadow:     0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper:      #101613;
+    --paper-2:    #171F1B;
+    --paper-sunk: #1C2621;
+    --ink:        #EAF0EC;
+    --ink-soft:   #C2CDC7;
+    --muted:      #93A29A;
+    --rule:       #2C3A34;
+    --rule-soft:  #232E29;
+    --accent:     #4ECB9B;
+    --accent-bg:  #143125;
+    --caution:    #E6A55A;
+    --caution-bg: #2A2015;
+    --shadow:     0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+  }
+
+  /* ---- Base ---- */
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--step-sans);
+    font-size: 19px;
+    line-height: 1.65;
+    margin: 0;
+    padding: 0 20px 96px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 44rem; margin: 0 auto; }
+
+  h1, h2, h3 { font-family: var(--step-serif); text-wrap: balance; line-height: 1.2; }
+
+  /* ---- Masthead ---- */
+  .mast { padding: 64px 0 0; }
+  .eyebrow {
+    font-family: var(--step-sans);
+    font-size: .72rem;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 700;
+    margin: 0 0 14px;
+  }
+  h1 { font-size: clamp(2.3rem, 6vw, 3.1rem); margin: 0 0 16px; letter-spacing: -.01em; }
+  .standfirst {
+    font-size: 1.16rem;
+    color: var(--ink-soft);
+    margin: 0 0 8px;
+    max-width: 34rem;
+  }
+
+  /* ---- Measuring-rule divider: inches are what this app is about ---- */
+  .ruler { margin: 44px 0 40px; height: 15px; position: relative; }
+  .ruler::before {
+    content: ""; position: absolute; inset: 0 0 auto; height: 2px;
+    background: var(--accent); opacity: .8;
+  }
+  .ruler::after {
+    content: ""; position: absolute; top: 2px; left: 0; right: 0; height: 9px;
+    background-image: repeating-linear-gradient(
+      to right,
+      var(--rule) 0 1px, transparent 1px 16px);
+  }
+
+  h2 {
+    font-size: 1.72rem;
+    margin: 0 0 6px;
+    letter-spacing: -.005em;
+  }
+  .sect-note { color: var(--muted); margin: 0 0 26px; font-size: 1rem; }
+
+  h3 { font-size: 1.16rem; margin: 30px 0 8px; }
+  p { margin: 0 0 16px; }
+  a { color: var(--accent); }
+
+  /* ---- Numbered steps: a genuine sequence ---- */
+  ol.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 26px; }
+  ol.steps > li {
+    display: grid;
+    grid-template-columns: 2.6rem 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  .num {
+    font-family: var(--step-serif);
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1.35;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .step-body > :last-child { margin-bottom: 0; }
+  .step-body h3 { margin-top: 0; }
+
+  /* ---- Callouts ---- */
+  .note, .caution {
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--accent);
+    background: var(--paper-2);
+    border-radius: 4px;
+    padding: 16px 20px;
+    margin: 20px 0;
+  }
+  .caution { border-left-color: var(--caution); background: var(--caution-bg); }
+  .label {
+    display: block;
+    font-size: .7rem;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .caution .label { color: var(--caution); }
+  .note > :last-child, .caution > :last-child { margin-bottom: 0; }
+
+  /* ---- Screen text: what he'll literally see ---- */
+  .screen {
+    font-family: var(--step-mono);
+    font-size: .92em;
+    background: var(--paper-sunk);
+    border: 1px solid var(--rule-soft);
+    border-radius: 3px;
+    padding: 1px 6px;
+    white-space: nowrap;
+  }
+  kbd {
+    font-family: var(--step-sans);
+    font-size: .85em;
+    font-weight: 600;
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: 2px 7px;
+  }
+
+  /* ---- Tables ---- */
+  .tablewrap { overflow-x: auto; margin: 20px 0 24px; }
+  table { border-collapse: collapse; width: 100%; font-size: .97rem; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+  th {
+    font-size: .72rem; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); font-weight: 700; border-bottom: 1px solid var(--rule);
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  td strong { color: var(--ink); }
+
+  /* ---- Troubleshooting ---- */
+  .fix { border-top: 1px solid var(--rule-soft); padding: 20px 0 4px; }
+  .fix:first-of-type { border-top: none; }
+  .fix h3 { margin: 0 0 8px; font-family: var(--step-sans); font-size: 1.04rem; font-weight: 650; }
+  .fix p { color: var(--ink-soft); }
+
+  /* ---- Quick card ---- */
+  .card {
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 28px 30px;
+    box-shadow: var(--shadow);
+    margin-top: 4px;
+  }
+  .card h2 { font-size: 1.3rem; margin-bottom: 18px; }
+  .card ol { margin: 0; padding-left: 1.3em; }
+  .card li { margin-bottom: 9px; }
+  .card li:last-child { margin-bottom: 0; }
+
+  footer {
+    margin-top: 56px; padding-top: 22px;
+    border-top: 1px solid var(--rule);
+    color: var(--muted); font-size: .92rem;
+  }
+
+  @media (max-width: 560px) {
+    body { font-size: 18px; padding: 0 16px 64px; }
+    ol.steps > li { grid-template-columns: 1.9rem 1fr; gap: 12px; }
+    .num { font-size: 1.25rem; }
+    .card { padding: 22px 20px; }
+  }
+
+  @media print {
+    body { background: #fff; color: #000; font-size: 11.5pt; padding: 0; }
+    .ruler::before { background: #000; }
+    .card, .note, .caution { break-inside: avoid; }
+    ol.steps > li { break-inside: avoid; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="mast">
+    <p class="eyebrow">For Windows</p>
+    <h1>PrintReady Handbook</h1>
+    <p class="standfirst">
+      How to turn a photo or a logo into a file your print shop can use for a
+      banner, sign, or display — start to finish.
+    </p>
+  </header>
+
+  <div class="ruler"></div>
+
+  <section>
+    <h2>What this program is for</h2>
+    <p class="sect-note">The short version, in plain terms.</p>
+    <p>
+      When you print something small, almost any picture will do. When you print
+      something <em>big</em> — a banner, a trade-show display, a sign — an
+      ordinary picture usually comes out blurry or blocky, because it simply
+      does not contain enough detail to fill that much space.
+    </p>
+    <p>
+      PrintReady fixes that. You give it a picture and tell it how big the
+      finished piece needs to be. It rebuilds the picture at the size required
+      and saves it as an <strong>EPS file</strong> — the format print shops ask
+      for. You then send that file to the shop.
+    </p>
+  </section>
+
+  <div class="ruler"></div>
+
+  <section>
+    <h2>Installing PrintReady</h2>
+    <p class="sect-note">You only do this once. About five minutes.</p>
+
+    <ol class="steps">
+      <li>
+        <div class="num">1</div>
+        <div class="step-body">
+          <h3>Download the installer</h3>
+          <p>
+            Open the download link you were sent and save the file called
+            <span class="screen">PrintReady-Setup-windows-x64.exe</span>.
+            It will go to your <strong>Downloads</strong> folder unless you
+            choose somewhere else. It is a large file, so give it a minute.
+          </p>
+        </div>
+      </li>
+
+      <li>
+        <div class="num">2</div>
+        <div class="step-body">
+          <h3>Open it</h3>
+          <p>
+            Double-click the file you just downloaded.
+          </p>
+          <div class="caution">
+            <span class="label">Expect a blue warning screen</span>
+            <p>
+              Windows will very likely show a blue box saying
+              <span class="screen">Windows protected your PC</span>. This is
+              normal and does not mean anything is wrong — Windows shows it for
+              any program that has not paid for a certificate.
+            </p>
+            <p>
+              Click the small <strong>More info</strong> link, then click the
+              <strong>Run anyway</strong> button that appears. If you do not
+              click "More info" first, the "Run anyway" button stays hidden.
+            </p>
+          </div>
+        </div>
+      </li>
+
+      <li>
+        <div class="num">3</div>
+        <div class="step-body">
+          <h3>Click through the installer</h3>
+          <p>
+            Accept the suggested options and click <strong>Next</strong> until
+            you reach <strong>Install</strong>. Leave
+            <em>Create a desktop shortcut</em> ticked — that is what puts the
+            icon on your desktop. It will not ask for an administrator password.
+          </p>
+        </div>
+      </li>
+
+      <li>
+        <div class="num">4</div>
+        <div class="step-body">
+          <h3>Done</h3>
+          <p>
+            You now have a <strong>PrintReady</strong> icon on your desktop and
+            an entry in your Start menu. That is the whole installation.
+          </p>
+          <div class="note">
+            <span class="label">A message about Ghostscript</span>
+            <p>
+              At the end you may see a note offering something called
+              <em>Ghostscript</em>. You can safely ignore it. PrintReady works
+              without it; it only adds two extras you probably will not need.
+            </p>
+          </div>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <div class="ruler"></div>
+
+  <section>
+    <h2>Making your first file</h2>
+    <p class="sect-note">The everyday routine, once everything is installed.</p>
+
+    <ol class="steps">
+      <li>
+        <div class="num">1</div>
+        <div class="step-body">
+          <h3>Open PrintReady</h3>
+          <p>Double-click the desktop icon. A dark window opens.</p>
+        </div>
+      </li>
+
+      <li>
+        <div class="num">2</div>
+        <div class="step-body">
+          <h3>Add your picture</h3>
+          <p>
+            Drag your picture onto the box at the top-left that says
+            <span class="screen">Drop an image here</span> — or click that box
+            and find the picture the usual way. Once it loads, you will see it
+            on the right-hand side.
+          </p>
+        </div>
+      </li>
+
+      <li>
+        <div class="num">3</div>
+        <div class="step-body">
+          <h3>Say how big the finished piece is</h3>
+          <p>
+            Under <strong>Print size</strong>, type the width and height in
+            inches. If your job is a standard size, the drop-down at the top of
+            that panel has ready-made choices like
+            <em>Banner 96 × 48 in</em> — picking one fills everything in for you.
+          </p>
+          <p>
+            Leave <strong>Target DPI</strong> at <strong>150</strong>. That is
+            the right setting for nearly all large printing.
+          </p>
+        </div>
+      </li>
+
+      <li>
+        <div class="num">4</div>
+        <div class="step-body">
+          <h3>Choose the right mode</h3>
+          <p>
+            There are two tabs. The rule is simple:
+          </p>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr><th>If your picture is…</th><th>Choose</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>A <strong>photograph</strong>, or artwork with shading and texture</td>
+                  <td><strong>AI Upscale</strong></td>
+                </tr>
+                <tr>
+                  <td>A <strong>logo</strong>, lettering, or a drawing in flat solid colours</td>
+                  <td><strong>Vector Trace</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            If you are not sure, try one, press <strong>Preview</strong>, and
+            look at the result. Nothing is saved until you export, so you can
+            experiment freely.
+          </p>
+        </div>
+      </li>
+
+      <li>
+        <div class="num">5</div>
+        <div class="step-body">
+          <h3>Press Preview</h3>
+          <p>
+            Click <strong>Preview</strong> at the bottom. After a few seconds
+            the right-hand side shows your original on the left and the improved
+            version on the right, so you can compare them.
+          </p>
+          <div class="note">
+            <span class="label">Why it looks zoomed in</span>
+            <p>
+              The preview deliberately shows a small piece of the middle of your
+              picture, magnified, so you can judge the sharpness. The finished
+              file will contain the whole image.
+            </p>
+          </div>
+        </div>
+      </li>
+
+      <li>
+        <div class="num">6</div>
+        <div class="step-body">
+          <h3>Export the finished file</h3>
+          <p>
+            Click <strong>Export EPS</strong>, choose where to save it, and click
+            Save. A large job can take a minute or two — the bar along the bottom
+            shows the progress. When it finishes you get a summary of what was
+            made.
+          </p>
+          <p>
+            You now have a <span class="screen">.eps</span> file ready for the
+            print shop.
+          </p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <div class="ruler"></div>
+
+  <section>
+    <h2>Sending the file to the print shop</h2>
+    <p class="sect-note">EPS files are too large to email.</p>
+    <p>
+      Ask the shop first — most have their own upload page, and they generally
+      prefer it, because it attaches your file to your order automatically.
+    </p>
+    <p>
+      If they do not, use <strong>WeTransfer</strong>
+      (<a href="https://wetransfer.com">wetransfer.com</a>): enter their email
+      address, drag your file in, and send. Neither of you needs an account.
+      Google Drive and Dropbox links work equally well.
+    </p>
+  </section>
+
+  <div class="ruler"></div>
+
+  <section>
+    <h2>If something goes wrong</h2>
+    <p class="sect-note">The handful of things that actually come up.</p>
+
+    <div class="fix">
+      <h3>Windows says it protected my PC and will not open the program</h3>
+      <p>
+        Click <strong>More info</strong>, then <strong>Run anyway</strong>. The
+        button only appears after you click "More info". This happens on the
+        first run only.
+      </p>
+    </div>
+
+    <div class="fix">
+      <h3>It says the file is too large, or mentions a safety limit</h3>
+      <p>
+        The size and DPI you asked for would make an enormous file. Lower
+        <strong>Target DPI</strong> to 100 and try again. On something viewed
+        from several feet away, you will not see any difference.
+      </p>
+    </div>
+
+    <div class="fix">
+      <h3>The result looks smeared or blotchy</h3>
+      <p>
+        You are probably in the wrong mode. A logo run through
+        <em>AI Upscale</em> goes soft; a photograph run through
+        <em>Vector Trace</em> goes blotchy. Switch tabs and preview again.
+      </p>
+    </div>
+
+    <div class="fix">
+      <h3>Traced edges look too rounded, or corners are lost</h3>
+      <p>
+        In <strong>Vector Trace</strong>, drag <strong>Corner smoothing</strong>
+        down to about 25 and preview again. Sharp, geometric logos want a low
+        setting.
+      </p>
+    </div>
+
+    <div class="fix">
+      <h3>It says the picture cannot be read</h3>
+      <p>
+        The file may be damaged, or it may be a type PrintReady does not open —
+        such as a PDF or a Photoshop file. Open it in whatever program made it
+        and save a copy as <strong>PNG</strong> or <strong>JPG</strong> first.
+      </p>
+    </div>
+
+    <div class="fix">
+      <h3>It is taking a very long time</h3>
+      <p>
+        Large jobs genuinely take a few minutes. As long as the bar at the bottom
+        is moving, leave it alone. If you want to stop, press
+        <strong>Cancel</strong>.
+      </p>
+    </div>
+  </section>
+
+  <div class="ruler"></div>
+
+  <section class="card">
+    <h2>Quick reference</h2>
+    <ol>
+      <li>Open PrintReady from the desktop icon.</li>
+      <li>Drag the picture onto the box at the top-left.</li>
+      <li>Type the finished size in inches. Leave DPI at 150.</li>
+      <li>Photograph → <strong>AI Upscale</strong>. Logo or lettering → <strong>Vector Trace</strong>.</li>
+      <li>Press <strong>Preview</strong> and check it looks right.</li>
+      <li>Press <strong>Export EPS</strong> and save.</li>
+      <li>Send the <span class="screen">.eps</span> file via the shop's upload page or WeTransfer.</li>
+    </ol>
+  </section>
+
+  <footer>
+    PrintReady 1.0 — Windows. Nothing you do in this program changes your
+    original picture; it always writes a new file.
+  </footer>
+
+</div>

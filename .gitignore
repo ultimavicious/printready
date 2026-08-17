@@ -1,0 +1,21 @@
+# Build artefacts
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.py[cod]
+
+# Downloaded binaries and models (run: python -m build_tools.fetch_vendor)
+vendor/
+
+# Environments
+.venv/
+venv/
+
+# Test / tooling
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS
+.DS_Store
